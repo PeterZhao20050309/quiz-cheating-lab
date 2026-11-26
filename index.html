@@ -5,12 +5,15 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Quiz Cheating Lab · Explore Answer Similarity</title>
   <meta name="description" content="Choose a variation and select a student. Explore matching answers, calculate the reference average, and see what the comparison can tell you.">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23152f50'/%3E%3Cpath d='M8 8h6v6H8zm10 0h6v6h-6zM8 18h6v6H8z' fill='white'/%3E%3Cpath d='M18 18h6v6h-6z' fill='%23ffb84d'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232359ba'/%3E%3Cpath d='M6 6h5v5H6zm8 0h5v5h-5zm8 0h5v5h-5zM6 14h5v5H6zm8 0h5v5h-5zm8 0h5v5h-5zM6 22h5v5H6zm8 0h5v5h-5zm8 0h5v5h-5z' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header>
-  <div class="brand"><span aria-hidden="true">▦</span><div><h1>Quiz Cheating Lab</h1></div></div>
+  <div class="masthead">
+    <div class="brand"><span class="seat-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><h1>Quiz Cheating Lab</h1></div>
+    <canvas id="answer-field" width="400" height="112" aria-hidden="true"></canvas>
+  </div>
 </header>
 <main>
   <section class="panel example-panel" aria-label="Choose a variation">
@@ -38,7 +41,7 @@
         <label for="answers">One student per line: left to right, then front to back</label>
         <textarea id="answers" rows="9" spellcheck="false" aria-describedby="answer-format" placeholder="Paste the answer sheets here"></textarea>
         <div id="answer-format" class="answer-format">
-          <p><b>a, b, c, d</b> = correct choice &nbsp; · &nbsp; <b>1, 2, 3, 4</b> = wrong choice A, B, C, D &nbsp; · &nbsp; <b>0</b> = blank</p>
+          <p><b>a, b, c, d</b> = correct choice<br><b>1, 2, 3, 4</b> = wrong choice A, B, C, D<br><b>0</b> = blank</p>
           <p>For example, choosing A is coded as <b>a</b> if correct and <b>1</b> if wrong.</p>
           <p>Use the same quiz, question order, and option order for everyone. Each line must have the same number of answers; use 0 for blanks.</p>
         </div>
@@ -61,10 +64,10 @@
     <section class="panel seating">
       <div class="heading"><h2>1. Select a student</h2><span id="seat-count" class="muted small"></span></div>
       <p class="muted small">(2, 3) means row 2, seat 3.</p>
-      <div class="podium">Front of the room · Row 1</div><div id="seats" class="seats"></div>
+      <div class="podium">Front of the room (row 1)</div><div class="seat-scroll"><div id="seats" class="seats"></div></div>
       <div class="legend"><span><i class="selected"></i>Selected student</span><span><i class="visible"></i>Visible neighbors</span><span><i class="reference"></i>Reference students</span></div>
       <p id="seat-description" class="small"></p>
-      <p class="seat-rule">Assume students can see only the seats immediately to their left, right, and front—not diagonally or behind them.</p>
+      <p class="seat-rule">Assume students can see only the seats immediately to their left, right, and front. They cannot see diagonally or behind them.</p>
     </section>
     <section class="panel result-panel">
       <h2>2. Compare with other students</h2>
@@ -88,7 +91,7 @@
 
   </div>
 
-  <footer>Quiz Cheating Lab · Similar answers are a clue, not proof of copying</footer>
+  <footer><b>Quiz Cheating Lab</b><span>Similar answers are a clue, not proof of copying</span></footer>
 </main>
 <dialog id="term-dialog" class="term-dialog" aria-labelledby="term-title" aria-describedby="term-short">
   <div class="term-topbar"><button id="term-back" type="button">← Back</button><span class="term-key-hint">Press Esc to go back</span></div>

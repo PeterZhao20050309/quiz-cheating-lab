@@ -29,19 +29,58 @@
     $('regenerate').hidden=isWorkbench;$('regenerate').disabled=isWorkbench||!model;$('export').disabled=!result;
     if(!isWorkbench&&model)currentSeed=data.seed;
   }
-  function invalid(message){result=null;controls();$('summary').classList.add('alert');$('summary').innerHTML=`<div><h2>Check the answers first</h2><p>${escape(message)}</p></div>`;for(const id of ['seats','consensus','selected-result','vote-grid','vote-evidence','sample-evidence'])$(id).innerHTML='';for(const id of ['seat-count','seat-description','vote-summary'])$(id).textContent='';$('vote-title').textContent='3. Question by question · Check your input';if($('truth-panel'))$('truth-panel').hidden=true;$('export').disabled=true;}
+  function invalid(message){$('answer-field').hidden=true;result=null;controls();$('summary').classList.add('alert');$('summary').innerHTML=`<div><h2>Check the answers first</h2><p>${escape(message)}</p></div>`;for(const id of ['seats','consensus','selected-result','vote-grid','vote-evidence','sample-evidence'])$(id).innerHTML='';for(const id of ['seat-count','seat-description','vote-summary'])$(id).textContent='';$('vote-title').textContent='3. Question by question · Check your input';if($('truth-panel'))$('truth-panel').hidden=true;$('export').disabled=true;}
   function render(){controls();if(isWorkbench)$('input-error').textContent='';$('control-error').textContent='';$('export').disabled=false;$('analysis-results').hidden=false;
-    $('summary').classList.remove('alert');$('summary').innerHTML=`<div><h2>Comparing ${count(data.answers.length,'student')} · ${count(result.questions,'question')}</h2></div>`;
+    $('summary').classList.remove('alert');$('summary').innerHTML=`<div><h2>Comparing ${count(data.answers.length,'student')} across ${count(result.questions,'question')}</h2></div>`;
     $('seat-count').textContent=`${count(data.rows,'row')} × ${count(data.cols,'seat')}`;renderSeats();renderConsensus();renderVotes();renderTruth();
   }
   function selectSeat(i){selectedSeat=i;renderSeats();renderConsensus();renderVotes();renderTruth();if(isWorkbench){workbenchSeat=i;saveDraft();}}
-  function renderSeats(){const sources=E.visible(selectedSeat,data.rows,data.cols),el=$('seats');el.style.gridTemplateColumns=`repeat(${data.cols},minmax(0,1fr))`;el.innerHTML=data.answers.map((_,i)=>`<button class="seat ${i===selectedSeat?'active':sources.includes(i)?'source':'reference-seat'}" data-seat="${i}" aria-pressed="${i===selectedSeat}" aria-label="Student ${c(i)}, ${result.scores[i]} correct"><strong>${c(i)}</strong><small>${result.scores[i]} correct</small></button>`).join('');el.querySelectorAll('[data-seat]').forEach(b=>b.addEventListener('click',()=>selectSeat(Number(b.dataset.seat))));$('seat-description').textContent=`${c(selectedSeat)} can see: ${sources.length?sources.map(c).join(', '):'no neighbors'}.`;}
+  // Cobalt's header texture is drawn from the current classroom's submitted answers.
+  function drawAnswerField(){
+    const canvas=$('answer-field');
+    if(!result||canvas.hidden||!canvas.clientWidth)return;
+    const width=canvas.clientWidth,height=canvas.clientHeight,scale=window.devicePixelRatio||1;
+    canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
+    const ctx=canvas.getContext('2d');
+    if(!ctx)return;
+    ctx.scale(scale,scale);
+    const css=getComputedStyle(canvas);
+    ctx.font='11px '+css.getPropertyValue('--font-outlier');
+    const firstRow=Math.max(0,selectedSeat-4);
+    const rows=data.answers.slice(firstRow,firstRow+9);
+    const cols=Math.min(Math.floor(width/16),result.questions);
+    rows.forEach((sheet,row)=>{
+      ctx.fillStyle=css.getPropertyValue(row+firstRow===selectedSeat?'--color-accent':'--color-glyph-2').trim();
+      for(let q=0;q<cols;q++){
+        const glyph=sheet[q]==='0'?'·':optionText(sheet[q]);
+        ctx.fillText(glyph,width-16*(cols-q)+4,(height-rows.length*16)/2+row*16+12);
+      }
+    });
+  }
+  new ResizeObserver(drawAnswerField).observe($('answer-field'));
+  document.fonts.ready.then(drawAnswerField);
+  function renderSeats(){const sources=E.visible(selectedSeat,data.rows,data.cols),el=$('seats');el.style.gridTemplateColumns=`repeat(${data.cols},minmax(56px,1fr))`;
+    $('answer-field').hidden=false;drawAnswerField();
+    el.innerHTML=data.answers.map((_,i)=>`<button class="seat ${i===selectedSeat?'active':sources.includes(i)?'source':'reference-seat'}" data-seat="${i}" aria-pressed="${i===selectedSeat}" aria-label="Student ${c(i)}, ${result.scores[i]} correct"><strong>${c(i)}</strong><small>${result.scores[i]} correct</small></button>`).join('');el.querySelectorAll('[data-seat]').forEach(b=>b.addEventListener('click',()=>selectSeat(Number(b.dataset.seat))));$('seat-description').textContent=`${c(selectedSeat)} can see: ${sources.length?sources.map(c).join(', '):'no neighbors'}.`;}
   function renderConsensus(){$('consensus').innerHTML=result.consensus.map(r=>`<tr class="${r.i===selectedSeat?'chosen':''}"><td><button class="link-button" data-vote="${r.i}">${c(r.i)}</button></td><td><b>${r.matches} / ${r.eligible}</b><span class="tiny">${r.wrongMatches} of these ${r.wrongMatches===1?'is':'are'} wrong</span></td><td>${r.sample.expected===null?'Unavailable':r.sample.expected.toFixed(1)+' matches'}<span class="tiny">${count(r.sample.references.length,'reference student')}</span></td><td>${r.sample.expected===null?'—':difference(r.sample.excess)}</td></tr>`).join('');$('consensus').querySelectorAll('[data-vote]').forEach(b=>b.addEventListener('click',()=>selectSeat(Number(b.dataset.vote))));}
-  function renderSelected(r){const s=r.sample;
-    $('selected-result').innerHTML=`<p class="result-caption">Student <b>${c(r.i)}</b> · ${count(r.eligible,'question')} available for comparison</p><div class="result-numbers" data-term-context><div><span>${term('match')}</span><strong>${r.matches}<small> ${r.matches===1?'match':'matches'}</small></strong></div><div><span>${term('mean')}</span><strong>${s.expected===null?'—':s.expected.toFixed(1)}<small>${s.expected===null?'':' matches'}</small></strong></div><div><span>${term('gap')}</span><strong class="difference-value">${s.expected===null?'Unavailable':difference(s.excess)}</strong></div></div><p class="result-explanation">${s.expected===null?'No reference average is available: there are no reference students or no questions to compare.':`Using the same neighbors’ modes, compare this student’s answers with a ${term('sample',true)} of ${count(s.references.length,'reference answer sheet')}.`}</p>`;
+  function renderSelected(r){
+    const s=r.sample;
+    // Both tracks use this student's eligible question count as their full length.
+    function measure(key,value,printed){
+      const width=r.eligible&&value!==null?100*value/r.eligible:0;
+      return `<div class="measure"><span class="measure-label">${term(key)}</span><strong>${printed}${value===null?'':`<small> ${value===1?'match':'matches'}</small>`}</strong><div class="track" aria-hidden="true"><i style="width:${width}%"></i></div></div>`;
+    }
+    $('selected-result').innerHTML=`
+      <p class="result-caption"><b>Student ${c(r.i)}</b><span>${count(r.eligible,'question')} available for comparison</span></p>
+      <div class="result-numbers" data-term-context>
+        ${measure('match',r.matches,String(r.matches))}
+        ${measure('mean',s.expected,s.expected===null?'—':s.expected.toFixed(1))}
+        <div class="difference-row">${term('gap')}<strong>${s.expected===null?'Unavailable':difference(s.excess)}</strong></div>
+      </div>
+      <p class="result-explanation">${s.expected===null?'No reference average is available: there are no reference students or no questions to compare.':`Using the same neighbors’ modes, compare this student’s answers with a ${term('sample',true)} of ${count(s.references.length,'reference answer sheet')}.`}</p>`;
   }
   function renderVotes(){const r=result.consensus.find(r=>r.i===selectedSeat);renderSelected(r);
-    $('vote-title').textContent=`3. Question by question · Student ${c(r.i)}`;
+    $('vote-title').innerHTML=`3. Question by question <span>Student ${c(r.i)}</span>`;
     $('vote-summary').textContent=`Visible neighbors answered ${count(r.eligible,'question')}; this student matches their modes on ${r.matches}. Skipped: ${count(result.questions-r.eligible,'question')} with no available neighbor answers.`;
     $('vote-grid').innerHTML=`<p class="small muted">Neighbors are listed in this order: ${r.sources.map(c).join(', ')||'no neighbors'}. A slash separates tied modes; choosing any one counts as a match.</p><table><thead><tr><th>Question</th><th>Neighbors’ answers</th><th>${term('mode')}</th><th>Student’s answer</th><th>Result</th></tr></thead><tbody>${r.items.map(it=>`<tr><td>${it.q}</td><td>${r.sources.map(j=>optionText(data.answers[j][it.q-1])).join(' · ')||'—'}</td><td><b>${it.modes.join(' / ').toUpperCase()||'—'}</b></td><td>${optionText(it.raw)}<span class="tiny">${it.raw==='0'?'Not answered':/[1-4]/.test(it.raw)?'Wrong':'Correct'}</span></td><td><span class="answer-state ${!it.available?'blank':it.wrong?'wrong':it.match?'correct':'different'}">${!it.available?'Skipped':it.match?'Match':'No match'}</span></td></tr>`).join('')}</tbody></table>`;
     $('vote-evidence').innerHTML=`<div data-term-context><strong>${term('wrong')}: ${r.wrongMatches}</strong><p>Expand the table below to see which questions.</p></div><div data-term-context><strong>${term('tie')} on ${count(r.ties,'question')}</strong><p>Choosing any tied mode counts as a match.</p></div>`;
@@ -74,7 +113,7 @@
     $('seat-total').textContent=Number.isInteger(rows)&&Number.isInteger(cols)&&rows>=1&&rows<=6&&cols>=1&&cols<=6?`${count(rows*cols,'seat')} · ${count(lines,'answer sheet')}`:'Use 1–6 rows and 1–6 seats per row.';
   }
   function editDraft(message='Answers changed. Compare again to update the results.'){
-    submitted=null;result=null;$('analysis-results').hidden=true;$('export').disabled=true;$('input-error').textContent='';
+    submitted=null;result=null;$('answer-field').hidden=true;$('analysis-results').hidden=true;$('export').disabled=true;$('input-error').textContent='';
     updateSeatTotal();saveDraft();$('draft-status').textContent=message;
   }
   function loadText(text,rows,cols){
@@ -83,7 +122,7 @@
   }
   function showResults(){$('summary').scrollIntoView({behavior:'smooth',block:'start'});$('summary').focus({preventScroll:true});}
   function enterWorkbench(){
-    isWorkbench=true;result=null;controls();$('analysis-results').hidden=true;$('control-error').textContent='';
+    isWorkbench=true;result=null;controls();$('answer-field').hidden=true;$('analysis-results').hidden=true;$('control-error').textContent='';
     if(submitted){
       const seat=workbenchSeat;
       try{loadText(submitted.answers,Number(submitted.rows),Number(submitted.cols));if(seat>=0&&seat<data.answers.length)selectSeat(seat);}
